@@ -39,7 +39,7 @@ public class WinHandler {
     private ExternalController currentController;
     private InetAddress localhost;
     private byte dinputMapperType = DINPUT_MAPPER_TYPE_XINPUT;
-    private final XServerDisplayActivity activity;
+    final XServerDisplayActivity activity;
     private final List<Integer> gamepadClients = new CopyOnWriteArrayList<>();
 
     public WinHandler(XServerDisplayActivity activity) {
@@ -415,4 +415,22 @@ public class WinHandler {
     public ExternalController getCurrentController() {
         return currentController;
     }
+
+    public XServerDisplayActivity getActivity() {
+        return activity;
+    }
+
+    public boolean isInitReceived() {
+        return initReceived;
+    }
+
+    public void enqueueRaw(final int port, final byte[] data, final int length) {
+        final int size = Math.min(length, sendData.capacity()); // sendData ma 64 bajty
+        addAction(() -> {
+            sendData.clear();                // = rewind + limit=capacity
+            sendData.put(data, 0, size);     // przepisz dane do wewnętrznego bufora
+            sendPacket(port);                // wyślij przez już istniejący mechanizm
+        });
+    }
+
 }

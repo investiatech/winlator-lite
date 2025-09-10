@@ -81,26 +81,62 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                ImageFsInstaller.installIfNeeded(this);
+            boolean allGranted = true;
+            if (grantResults == null || grantResults.length == 0) {
+                allGranted = false;
+            } else {
+                for (int r : grantResults) {
+                    if (r != PackageManager.PERMISSION_GRANTED) { allGranted = false; break; }
+                }
             }
-            else finish();
+
+            // Nie zamykaj aktywności, nawet jeśli brakuje zgody:
+            // możesz tu pokazać komunikat, ale nie rób finish()
+
+            // Przejdź dalej – instalator sam sprawdzi dostęp i pokaże UI jeśli trzeba
+            ImageFsInstaller.installIfNeeded(this);
         }
     }
 
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == MainActivity.OPEN_FILE_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
-            if (openFileCallback != null) {
-                openFileCallback.call(data.getData());
-                openFileCallback = null;
-            }
+//    @Override
+//    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+//        super.onActivityResult(requestCode, resultCode, data);
+//        if (requestCode == MainActivity.OPEN_FILE_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
+//            if (openFileCallback != null) {
+//                openFileCallback.call(data.getData());
+//                openFileCallback = null;
+//            }
+//        }
+//    }
+@Override
+public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (resultCode != Activity.RESULT_OK || data == null) return;
+
+    if (requestCode == OPEN_FILE_REQUEST_CODE || requestCode == OPEN_DIRECTORY_REQUEST_CODE) {
+        Uri uri = data.getData();
+
+        // WEŹ flagi z wyniku pickera (to jest kluczowe!)
+        final int takeFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
+        try {
+            getContentResolver().takePersistableUriPermission(uri, takeFlags);
+        } catch (SecurityException e) {
+            // To się stanie, jeśli nie dodałeś PERSISTABLE przy uruchamianiu pickera (patrz niżej)
+            e.printStackTrace();
+        }
+
+        if (openFileCallback != null) {
+            openFileCallback.call(uri);
+            openFileCallback = null;
         }
     }
+}
+
 
     @Override
     public void onBackPressed() {
+        super.onBackPressed();
         FragmentManager fragmentManager = getSupportFragmentManager();
         List<Fragment> fragments = fragmentManager.getFragments();
         for (Fragment fragment : fragments) {
@@ -126,19 +162,30 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         return true;
     }
 
+//    @Override
+//    public boolean onOptionsItemSelected(MenuItem menuItem) {
+//        if (menuItem.getItemId() == R.id.containers_menu_add) {
+//            return super.onOptionsItemSelected(menuItem);
+//        }
+//        else {
+//            if (editInputControls) {
+//                setResult(RESULT_OK);
+//                finish();
+//            }
+//            else drawerLayout.openDrawer(GravityCompat.START);
+//            return true;
+//        }
+//    }
+
     @Override
-    public boolean onOptionsItemSelected(MenuItem menuItem) {
-        if (menuItem.getItemId() == R.id.containers_menu_add) {
-            return super.onOptionsItemSelected(menuItem);
-        }
-        else {
-            if (editInputControls) {
-                setResult(RESULT_OK);
-                finish();
-            }
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == android.R.id.home) {
+            if (editInputControls) { setResult(RESULT_OK); finish(); }
             else drawerLayout.openDrawer(GravityCompat.START);
             return true;
         }
+        // reszta (np. R.id.containers_menu_add) ma iść do fragmentu
+        return super.onOptionsItemSelected(item);
     }
 
     @Override

@@ -1,6 +1,8 @@
 package com.winlator.winhandler;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.media.midi.MidiDeviceInfo;
 import android.media.midi.MidiManager;
 import android.media.midi.MidiOutputPort;
@@ -58,7 +60,9 @@ public class MIDIHandler {
     }
 
     public void outputPortConnect() {
-        String selectedDevice = winHandler.activity.getPreferences().getString("midi_input_device", "auto");
+//        String selectedDevice = winHandler.activity.getPreferences().getString("midi_input_device", "auto");
+        SharedPreferences prefs = winHandler.activity.getPreferences(Activity.MODE_PRIVATE);
+        String selectedDevice = prefs.getString("midi_input_device", "auto");
         if (selectedDevice.equals("none")) return;
 
         MidiManager mm = (MidiManager)winHandler.activity.getSystemService(Context.MIDI_SERVICE);
@@ -105,14 +109,16 @@ public class MIDIHandler {
     }
 
     public boolean sendShortMsg(byte command, byte channel, byte param1, byte param2) {
-        if (!winHandler.initReceived || midiInClients.isEmpty()) return false;
+        if (!winHandler.isInitReceived() || midiInClients.isEmpty()) return false;
         final ByteBuffer sendData = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
         sendData.putInt(0, (byte)(command | channel));
         sendData.put(1, param1);
         sendData.put(2, param2);
 
         for (final int port : midiInClients) {
-            winHandler.addAction(() -> winHandler.sendPacket(port, sendData.array()));
+//            winHandler.addAction(() -> winHandler.sendPacket(port, sendData.array()));
+            winHandler.enqueueRaw(port, sendData.array(), sendData.position());
+
         }
 
         return true;
